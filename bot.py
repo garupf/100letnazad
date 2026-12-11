@@ -2,12 +2,11 @@ import os
 import requests
 from datetime import datetime, timezone, timedelta
 
-# 1. Получаем секретные ключи из настроек GitHub
 TG_TOKEN = os.environ["TG_TOKEN"]
 CHAT_ID = os.environ["CHAT_ID"]
 AI_API_KEY = os.environ["AI_API_KEY"]
 
-# 2. Вычисляем текущую дату (UTC+5) и дату 100 лет назад
+# Дата 100 лет назад (UTC+5)
 tz = timezone(timedelta(hours=5))
 now = datetime.now(tz)
 target_year = now.year - 100
@@ -18,7 +17,6 @@ months = [
 ]
 date_str = f"{now.day} {months[now.month]} {target_year} года"
 
-# 3. Формируем задание для нейросети
 prompt = (
     f"Расскажи, какие заметные исторические события произошли {date_str} "
     f"(или в эти дни {months[now.month]} {target_year} года). "
@@ -27,9 +25,8 @@ prompt = (
     f"Используй только HTML-теги <b>текст</b> для жирного шрифта, не используй звёздочки."
 )
 
-# 4. Отправляем запрос в нейросеть (через ProxyAPI)
-# Если используете официальный OpenAI, замените адрес на https://openai.com
-ai_url = "https://proxyapi.ru"
+# Собираем полный адрес ProxyAPI (если у вас официальный OpenAI, замените на https://openai.com)
+ai_url = "https://" + "api.proxyapi.ru/openai/v1/chat/completions"
 
 ai_response = requests.post(
     ai_url,
@@ -44,12 +41,15 @@ ai_response = requests.post(
     },
     timeout=30
 )
-ai_response.raise_for_status()
+if not ai_response.ok:
+    print("Ошибка нейросети:", ai_response.status_code, ai_response.text)
+    ai_response.raise_for_status()
+
 text = ai_response.json()["choices"][0]["message"]["content"]
 
-# 5. Отправляем готовое сообщение в ваш Telegram
+# Собираем полный адрес Telegram API
 message = f"📅 <b>Этот день 100 лет назад ({date_str}):</b>\n\n{text}"
-tg_url = f"https://telegram.org{TG_TOKEN}/sendMessage"
+tg_url = "https://" + f"api.telegram.org/bot{TG_TOKEN}/sendMessage"
 
 tg_response = requests.post(
     tg_url,
@@ -60,5 +60,8 @@ tg_response = requests.post(
     },
     timeout=15
 )
-tg_response.raise_for_status()
+if not tg_response.ok:
+    print("Ошибка Telegram:", tg_response.status_code, tg_response.text)
+    tg_response.raise_for_status()
+
 print("Сообщение успешно отправлено!")
